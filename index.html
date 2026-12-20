@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Uçuş Takip" />
+  <title>Uçuş Takip Ayarları</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; max-width: 480px; margin: 20px auto; padding: 0 16px; background: #0d1117; color: #e6edf3; }
+    label { display: block; margin-top: 12px; font-size: 14px; color: #9ca3af; }
+    input, textarea, button { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; border-radius: 8px; border: 1px solid #30363d; background: #161b22; color: #e6edf3; font-size: 15px; }
+    button { background: #238636; border: none; font-weight: 600; margin-top: 18px; cursor: pointer; }
+    #status { margin-top: 12px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h2>Uçuş Takip Ayarları</h2>
+
+  <label>GitHub Token (sadece bu telefonda saklanır)</label>
+  <input id="token" type="password" placeholder="github_pat_..." />
+
+  <label>Tarihler (virgülle, YYYY-AA-GG)</label>
+  <input id="dates" placeholder="2027-01-12,2027-01-13,2027-01-14" />
+
+  <label>IST/SAW Maks. Fiyat (TL)</label>
+  <input id="maxPrice" type="number" placeholder="2500" />
+
+  <label>SunExpress İndirim Eşiği (%)</label>
+  <input id="dropPct" type="number" placeholder="5" />
+
+  <label>Bildirim Saatleri TSİ (virgülle)</label>
+  <input id="hours" placeholder="03:00,15:00" />
+
+  <button onclick="saveConfig()">Kaydet ve Güncelle</button>
+  <div id="status"></div>
+
+  <script>
+    const OWNER = "furkanbirdall";
+    const REPO = "kars-flight-tracker";
+    const PATH = "config.json";
+    const API_URL = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${PATH}`;
+
+    const tokenEl = document.getElementById("token");
+    const statusEl = document.getElementById("status");
+    tokenEl.value = localStorage.getItem("gh_pat") || "";
+
+    async function loadConfig() {
+      const token = tokenEl.value.trim();
+      if (!token) return;
+      statusEl.textContent = "Mevcut ayarlar yükleniyor...";
+      const res = await fetch(API_URL, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
+      });
+      if (!res.ok) { statusEl.textContent = "Okuma hatası: " + res.status; return; }
+      const data = await res.json();
+      const cfg = JSON.parse(decodeURIComponent(escape(atob(data.content.replace(/\n/g, "")))));
+      window._currentSha = data.sha;
+      window._currentCfg = cfg;
+      document.getElementById("dates").value = (cfg.dates || []).join(",");
+      document.getElementById("hours").value = (cfg.
