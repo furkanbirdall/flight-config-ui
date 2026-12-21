@@ -41,7 +41,23 @@
       padding: 16px;
       margin-bottom: 14px;
     }
-    .card-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 12px; }
+    .card-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .card-title { font-size: 0.95rem; font-weight: 600; margin: 0; }
+    .card-badge {
+      font-size: 0.78rem;
+      color: var(--ok-text);
+      background: var(--ok-bg);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
     label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
     input, select {
       width: 100%;
@@ -93,7 +109,6 @@
       padding: 0;
     }
 
-    /* iOS tekerlek hissi veren snap seçiciler */
     .wheel-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .wheel-box {
       background: var(--card-2);
@@ -144,16 +159,33 @@
       color: var(--text);
       border: 1px solid var(--border);
       font-size: 0.9rem;
+      white-space: nowrap;
     }
 
-    .rules-list { margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
-    .rule-pill {
-      display: inline-block;
+    .rules-title { font-size: 0.8rem; color: var(--muted); margin-top: 12px; }
+    .rules-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .rule-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       background: var(--card-2);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 5px 8px;
-      margin: 0 6px 6px 0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    .rule-row.active { border-color: var(--accent); }
+    .rule-main { font-size: 0.88rem; font-weight: 600; }
+    .rule-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .rule-del {
+      background: none;
+      border: 0;
+      color: var(--err-text);
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 6px;
     }
 
     .status {
@@ -172,10 +204,13 @@
 <body>
   <div class="wrap">
     <h1>Uçuş Takip Ayarları</h1>
-    <p class="sub">Token gerekmez. Değişiklikler doğrudan güvenli proxy üzerinden kaydedilir.</p>
+    <p class="sub">Token gerekmez. Her rotanın şirket listesi ayrı tutulur.</p>
 
     <div class="card">
-      <div class="card-title">Rota (81 İl → Havalimanı)</div>
+      <div class="card-head">
+        <div class="card-title">Rota (81 İl → Havalimanı)</div>
+        <span class="card-badge" id="activeRouteBadge">KSY → IST</span>
+      </div>
       <div class="grid-2">
         <div>
           <label for="originSelect">Kalkış</label>
@@ -186,13 +221,21 @@
           <select id="destSelect"></select>
         </div>
       </div>
-      <div class="hint" id="routeCodePreview">Kod: KSY → IST</div>
-      <div class="rules-list" id="existingRulesBox"></div>
+      <div class="date-row" style="margin-top: 10px;">
+        <div class="hint" id="routeCodePreview" style="margin: 0; flex: 1;">Kod: KSY → IST</div>
+        <button type="button" class="btn btn-add" id="addRuleBtn">Rota Ekle / Güncelle</button>
+      </div>
+      <div class="rules-title">Mevcut rotalar (düzenlemek için dokun, silmek için ×):</div>
+      <div class="rules-stack" id="existingRulesBox"></div>
     </div>
 
     <div class="card">
-      <div class="card-title">Havayolları (5 Şirket)</div>
+      <div class="card-head">
+        <div class="card-title">Havayolları (4 Şirket)</div>
+        <span class="card-badge" id="airlineScopeBadge">Rota: KSY → IST</span>
+      </div>
       <div class="airlines" id="airlinesBox"></div>
+      <div class="hint">Buradaki seçimler yalnızca yukarıda seçili/aktif rotaya uygulanır.</div>
     </div>
 
     <div class="card">
@@ -226,12 +269,13 @@
     const PROXY_URL = "https://kars-flight-proxy.furkanbirdal3649.workers.dev";
 
     const AIRLINES = [
-      { value: "Turkish Airlines", label: "Türk Hava Yolları" },
-      { value: "Pegasus", label: "Pegasus" },
-      { value: "AJet", label: "AJet" },
-      { value: "SunExpress", label: "SunExpress" },
-      { value: "MNB", label: "MNG / Diğer" }
+      { value: "Turkish Airlines", short: "THY", label: "Türk Hava Yolları" },
+      { value: "Pegasus", short: "Pegasus", label: "Pegasus" },
+      { value: "AJet", short: "AJet", label: "AJet" },
+      { value: "SunExpress", short: "SunExpress", label: "SunExpress" }
     ];
+
+    const SHORT_MAP = Object.fromEntries(AIRLINES.map(a => [a.value, a.short]));
 
     const PROVINCES_81 = [
       ["Adana", "ADA"], ["Adıyaman", "ADF"], ["Afyonkarahisar", "KZR"], ["Ağrı", "AJI"],
@@ -261,6 +305,7 @@
 
     let currentSha = null;
     let rawConfig = {};
+    let draftRules = [];
     let selectedDates = ["2027-01-12", "2027-01-13", "2027-01-14"];
     let hour1 = "03:00";
     let hour2 = "15:00";
@@ -268,6 +313,8 @@
     const originSelect = document.getElementById("originSelect");
     const destSelect = document.getElementById("destSelect");
     const routeCodePreview = document.getElementById("routeCodePreview");
+    const activeRouteBadge = document.getElementById("activeRouteBadge");
+    const airlineScopeBadge = document.getElementById("airlineScopeBadge");
     const existingRulesBox = document.getElementById("existingRulesBox");
     const airlinesBox = document.getElementById("airlinesBox");
     const datesChips = document.getElementById("datesChips");
@@ -289,27 +336,87 @@
     }
 
     function updateRoutePreview() {
-      routeCodePreview.textContent = `Kod: ${originSelect.value} → ${destSelect.value}`;
+      const dep = originSelect.value;
+      const arr = destSelect.value;
+      routeCodePreview.textContent = `Kod: ${dep} → ${arr}`;
+      activeRouteBadge.textContent = `${dep} → ${arr}`;
+      airlineScopeBadge.textContent = `Rota: ${dep} → ${arr}`;
     }
 
-    function renderExistingRules(rules = []) {
-      if (!rules.length) {
-        existingRulesBox.innerHTML = "";
-        return;
-      }
-      existingRulesBox.innerHTML = "Mevcut kurallar: " + rules
-        .map(r => `<span class="rule-pill">${r.dep}→${r.arr} (${(r.airlines || []).join(", ")})</span>`)
-        .join("");
+    function getSelectedAirlines() {
+      const validSet = new Set(AIRLINES.map(a => a.value));
+      return [...airlinesBox.querySelectorAll('input[type="checkbox"]:checked')]
+        .map(i => i.value)
+        .filter(v => validSet.has(v));
     }
 
-    function populateAirlines(selected = ["Turkish Airlines", "Pegasus", "AJet", "SunExpress"]) {
-      const set = new Set(selected);
+    function populateAirlines(selected = ["Turkish Airlines", "Pegasus", "AJet"]) {
+      const validSet = new Set(AIRLINES.map(a => a.value));
+      const set = new Set((selected || []).filter(v => validSet.has(v)));
       airlinesBox.innerHTML = AIRLINES.map(a => `
         <label class="check-item">
           <input type="checkbox" value="${a.value}" ${set.has(a.value) ? "checked" : ""} />
           <span>${a.label}</span>
         </label>
       `).join("");
+    }
+
+    function syncAirlinesToActiveRule() {
+      const dep = originSelect.value;
+      const arr = destSelect.value;
+      const checked = getSelectedAirlines();
+      const idx = draftRules.findIndex(r => r.dep === dep && r.arr === arr);
+      if (idx >= 0) {
+        draftRules[idx] = { ...draftRules[idx], airlines: checked };
+        renderRules();
+      }
+    }
+
+    function renderRules() {
+      const dep = originSelect.value;
+      const arr = destSelect.value;
+
+      if (!draftRules.length) {
+        existingRulesBox.innerHTML = `<span class="hint">Kayıtlı rota yok. Yukarıdan rota seçip "Rota Ekle / Güncelle"ye bas.</span>`;
+        return;
+      }
+
+      existingRulesBox.innerHTML = draftRules.map((r, idx) => {
+        const isActive = r.dep === dep && r.arr === arr;
+        const shorts = (r.airlines || []).map(a => SHORT_MAP[a] || a);
+        const airlinesText = shorts.length ? shorts.join(" · ") : "Şirket seçilmedi";
+        return `
+          <div class="rule-row ${isActive ? "active" : ""}" data-ridx="${idx}">
+            <div>
+              <div class="rule-main">${r.dep} → ${r.arr}</div>
+              <div class="rule-sub">${airlinesText}</div>
+            </div>
+            <button type="button" class="rule-del" data-del="${idx}" title="Kaldır">×</button>
+          </div>
+        `;
+      }).join("");
+
+      existingRulesBox.querySelectorAll("button[data-del]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const idx = Number(btn.dataset.del);
+          draftRules.splice(idx, 1);
+          renderRules();
+        });
+      });
+
+      existingRulesBox.querySelectorAll(".rule-row").forEach(row => {
+        row.addEventListener("click", () => {
+          const idx = Number(row.dataset.ridx);
+          const rule = draftRules[idx];
+          if (!rule) return;
+          originSelect.value = rule.dep;
+          destSelect.value = rule.arr;
+          populateAirlines(rule.airlines || []);
+          updateRoutePreview();
+          renderRules();
+        });
+      });
     }
 
     function renderDates() {
@@ -365,15 +472,19 @@
           selectedDates = rawConfig.dates;
         }
 
-        const rules = Array.isArray(rawConfig.rules) ? rawConfig.rules : [];
-        renderExistingRules(rules);
+        const validSet = new Set(AIRLINES.map(a => a.value));
+        draftRules = (Array.isArray(rawConfig.rules) ? rawConfig.rules : []).map(r => ({
+          ...r,
+          airlines: (r.airlines || []).filter(v => validSet.has(v))
+        }));
 
-        if (rules[0]) {
-          originSelect.value = rules[0].dep || "KSY";
-          destSelect.value = rules[0].arr || "IST";
-          const allSelected = [...new Set(rules.flatMap(r => r.airlines || []))];
-          if (allSelected.length) populateAirlines(allSelected);
+        if (draftRules[0]) {
+          originSelect.value = draftRules[0].dep || "KSY";
+          destSelect.value = draftRules[0].arr || "IST";
+          populateAirlines(draftRules[0].airlines || []);
         }
+
+        renderRules();
 
         const hours = rawConfig.notify_hours_tsi || rawConfig.notification_hours_tsi || ["03:00", "15:00"];
         hour1 = hours[0] || "03:00";
@@ -389,44 +500,67 @@
       }
     }
 
+    document.getElementById("addRuleBtn").addEventListener("click", () => {
+      const dep = originSelect.value;
+      const arr = destSelect.value;
+      if (dep === arr) {
+        setStatus("err", "Kalkış ve varış aynı olamaz.");
+        return;
+      }
+      const chosen = getSelectedAirlines();
+      const idx = draftRules.findIndex(r => r.dep === dep && r.arr === arr);
+      const nextRule = {
+        dep,
+        arr,
+        airlines: chosen.length ? chosen : ["Turkish Airlines", "Pegasus", "AJet"],
+        mode: "drop_percent",
+        drop_percent: 20
+      };
+      if (idx >= 0) draftRules[idx] = { ...draftRules[idx], ...nextRule };
+      else draftRules.push(nextRule);
+      renderRules();
+      setStatus("ok", `${dep} → ${arr} rotası şirket listesiyle güncellendi.`);
+    });
+
     document.getElementById("addDateBtn").addEventListener("click", () => {
       if (!datePicker.value) return;
       selectedDates.push(datePicker.value);
       renderDates();
     });
 
-    originSelect.addEventListener("change", updateRoutePreview);
-    destSelect.addEventListener("change", updateRoutePreview);
+    airlinesBox.addEventListener("change", syncAirlinesToActiveRule);
+
+    originSelect.addEventListener("change", () => {
+      updateRoutePreview();
+      const match = draftRules.find(r => r.dep === originSelect.value && r.arr === destSelect.value);
+      if (match) populateAirlines(match.airlines || []);
+      renderRules();
+    });
+
+    destSelect.addEventListener("change", () => {
+      updateRoutePreview();
+      const match = draftRules.find(r => r.dep === originSelect.value && r.arr === destSelect.value);
+      if (match) populateAirlines(match.airlines || []);
+      renderRules();
+    });
 
     document.getElementById("saveBtn").addEventListener("click", async () => {
       const btn = document.getElementById("saveBtn");
       btn.disabled = true;
       try {
-        const airlines = [...airlinesBox.querySelectorAll('input[type="checkbox"]:checked')].map(i => i.value);
         const hours = [...new Set([hour1, hour2])].sort();
+        const validSet = new Set(AIRLINES.map(a => a.value));
 
-        const existingRules = Array.isArray(rawConfig.rules) ? rawConfig.rules : [];
-        const primaryRule = {
-          dep: originSelect.value,
-          arr: destSelect.value,
-          airlines: airlines.length ? airlines : ["Turkish Airlines", "Pegasus", "AJet"],
-          mode: "drop_percent",
-          drop_percent: 20
-        };
-
-        // Mevcut diğer kuralları (ör. ADB->KSY, IST->KSY, SAW->KSY) koru; seçili şirketleri güncelle
-        const otherRules = existingRules.filter(
-          r => !(r.dep === primaryRule.dep && r.arr === primaryRule.arr)
-        ).map(r => ({
+        const normalizedRules = draftRules.map(r => ({
           ...r,
-          airlines: airlines.length ? airlines : r.airlines
+          airlines: (r.airlines || []).filter(v => validSet.has(v))
         }));
 
         const updatedConfig = {
           currency: rawConfig.currency || "TRY",
           dates: selectedDates,
           notify_hours_tsi: hours,
-          rules: [primaryRule, ...otherRules]
+          rules: normalizedRules
         };
 
         const res = await fetch(PROXY_URL, {
@@ -443,7 +577,8 @@
 
         currentSha = data.sha || currentSha;
         rawConfig = updatedConfig;
-        renderExistingRules(updatedConfig.rules);
+        draftRules = normalizedRules.map(r => ({ ...r }));
+        renderRules();
         setStatus("ok", `Kaydedildi! Mesajlar şu TSİ saatlerinde güncellenecek: ${hours.join(", ")}.`);
       } catch (err) {
         setStatus("err", "Hata: " + err.message);
@@ -454,6 +589,7 @@
 
     populateCities();
     populateAirlines();
+    renderRules();
     buildWheel("wheelHour1", hour1, v => hour1 = v);
     buildWheel("wheelHour2", hour2, v => hour2 = v);
     renderDates();
