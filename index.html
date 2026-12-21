@@ -1,171 +1,463 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Uçuş Takip" />
   <title>Uçuş Takip Ayarları</title>
   <style>
-    body { font-family: -apple-system, sans-serif; max-width: 480px; margin: 20px auto; padding: 0 16px; background: #0d1117; color: #e6edf3; }
-    label { display: block; margin-top: 12px; font-size: 14px; color: #9ca3af; }
-    input, button { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; border-radius: 8px; border: 1px solid #30363d; background: #161b22; color: #e6edf3; font-size: 15px; }
-    button { background: #238636; border: none; font-weight: 600; margin-top: 18px; cursor: pointer; }
-    #status { margin-top: 12px; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+    :root {
+      --bg: #0b0f14;
+      --card: #131922;
+      --card-2: #1a222e;
+      --text: #f3f6fa;
+      --muted: #9aa6b2;
+      --border: #263242;
+      --accent: #22c55e;
+      --accent-hover: #16a34a;
+      --ok-bg: rgba(34, 197, 94, 0.14);
+      --ok-text: #86efac;
+      --err-bg: rgba(239, 68, 68, 0.14);
+      --err-text: #fca5a5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px 16px 56px;
+    }
+    .wrap { max-width: 560px; margin: 0 auto; }
+    h1 { font-size: 1.45rem; margin: 0 0 6px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 18px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 12px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+    input, select {
+      width: 100%;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 0.98rem;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .airlines { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .check-item input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; flex-shrink: 0; }
+
+    .date-row { display: flex; gap: 8px; align-items: center; }
+    .date-row input { flex: 1; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.86rem;
+    }
+    .chip button {
+      background: none;
+      border: 0;
+      color: var(--err-text);
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    /* iOS tekerlek hissi veren snap seçiciler */
+    .wheel-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .wheel-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .wheel-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
+    .wheel-scroll {
+      height: 112px;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .wheel-scroll::-webkit-scrollbar { display: none; }
+    .wheel-item {
+      height: 36px;
+      line-height: 36px;
+      text-align: center;
+      scroll-snap-align: center;
+      font-size: 1rem;
+      color: var(--muted);
+      cursor: pointer;
+      border-radius: 8px;
+    }
+    .wheel-item.active {
+      color: var(--text);
+      font-weight: 700;
+      background: rgba(34, 197, 94, 0.16);
+    }
+
+    .btn {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-save { background: var(--accent); color: #06210f; }
+    .btn-save:hover { background: var(--accent-hover); color: #fff; }
+    .btn-add {
+      width: auto;
+      padding: 11px 14px;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    .rules-list { margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+    .rule-pill {
+      display: inline-block;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      margin: 0 6px 6px 0;
+    }
+
+    .status {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      line-height: 1.45;
+      display: none;
+    }
+    .status.ok { display: block; background: var(--ok-bg); color: var(--ok-text); }
+    .status.err { display: block; background: var(--err-bg); color: var(--err-text); }
+    .hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
   </style>
 </head>
 <body>
-  <h2>Uçuş Takip Ayarları</h2>
+  <div class="wrap">
+    <h1>Uçuş Takip Ayarları</h1>
+    <p class="sub">Token gerekmez. Değişiklikler doğrudan güvenli proxy üzerinden kaydedilir.</p>
 
-  <label>GitHub Token (sadece bu telefonda saklanır)</label>
-  <input id="token" type="password" placeholder="github_pat_..." />
+    <div class="card">
+      <div class="card-title">Rota (81 İl → Havalimanı)</div>
+      <div class="grid-2">
+        <div>
+          <label for="originSelect">Kalkış</label>
+          <select id="originSelect"></select>
+        </div>
+        <div>
+          <label for="destSelect">Varış</label>
+          <select id="destSelect"></select>
+        </div>
+      </div>
+      <div class="hint" id="routeCodePreview">Kod: KSY → IST</div>
+      <div class="rules-list" id="existingRulesBox"></div>
+    </div>
 
-  <label>Tarihler (virgülle, YYYY-AA-GG)</label>
-  <input id="dates" placeholder="2027-01-12,2027-01-13,2027-01-14" />
+    <div class="card">
+      <div class="card-title">Havayolları (5 Şirket)</div>
+      <div class="airlines" id="airlinesBox"></div>
+    </div>
 
-  <label>IST/SAW Maks. Fiyat (TL)</label>
-  <input id="maxPrice" type="number" placeholder="2500" />
+    <div class="card">
+      <div class="card-title">Tarihler (Tekerlek Seçici)</div>
+      <div class="date-row">
+        <input type="date" id="datePicker" />
+        <button type="button" class="btn btn-add" id="addDateBtn">Ekle</button>
+      </div>
+      <div class="chips" id="datesChips"></div>
+    </div>
 
-  <label>SunExpress İndirim Eşiği (%)</label>
-  <input id="dropPct" type="number" placeholder="5" />
+    <div class="card">
+      <div class="card-title">Bildirim Saatleri (Günde 2 Kez · TSİ)</div>
+      <div class="wheel-pair">
+        <div class="wheel-box">
+          <div class="wheel-label">1. Bildirim Saati</div>
+          <div class="wheel-scroll" id="wheelHour1"></div>
+        </div>
+        <div class="wheel-box">
+          <div class="wheel-label">2. Bildirim Saati</div>
+          <div class="wheel-scroll" id="wheelHour2"></div>
+        </div>
+      </div>
+    </div>
 
-  <label>Bildirim Saatleri TSİ (virgülle)</label>
-  <input id="hours" placeholder="03:00,15:00" />
-
-  <button id="saveBtn" type="button" onclick="saveConfig()">Kaydet ve Güncelle</button>
-  <div id="status"></div>
+    <button type="button" class="btn btn-save" id="saveBtn">Kaydet ve Güncelle</button>
+    <div id="statusBox" class="status"></div>
+  </div>
 
   <script>
-    const OWNER = "furkanbirdall";
-    const REPO = "kars-flight-tracker";
-    const PATH = "config.json";
-    const API_URL = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${PATH}`;
+    const PROXY_URL = "https://kars-flight-proxy.furkanbirdal3649.workers.dev";
 
-    const tokenEl = document.getElementById("token");
-    const statusEl = document.getElementById("status");
-    const saveBtn = document.getElementById("saveBtn");
+    const AIRLINES = [
+      { value: "Turkish Airlines", label: "Türk Hava Yolları" },
+      { value: "Pegasus", label: "Pegasus" },
+      { value: "AJet", label: "AJet" },
+      { value: "SunExpress", label: "SunExpress" },
+      { value: "MNB", label: "MNG / Diğer" }
+    ];
 
-    try { tokenEl.value = localStorage.getItem("gh_pat") || ""; } catch (_) {}
+    const PROVINCES_81 = [
+      ["Adana", "ADA"], ["Adıyaman", "ADF"], ["Afyonkarahisar", "KZR"], ["Ağrı", "AJI"],
+      ["Aksaray", "ASR"], ["Amasya", "MZH"], ["Ankara", "ESB"], ["Antalya", "AYT"],
+      ["Ardahan", "KSY"], ["Artvin", "RZV"], ["Aydın", "ADB"], ["Balıkesir", "EDO"],
+      ["Bartın", "ONQ"], ["Batman", "BAL"], ["Bayburt", "ERZ"], ["Bilecik", "YEI"],
+      ["Bingöl", "BGG"], ["Bitlis", "MQM"], ["Bolu", "ESB"], ["Burdur", "YEI"],
+      ["Bursa", "YEI"], ["Çanakkale", "CKZ"], ["Çankırı", "ESB"], ["Çorum", "MZH"],
+      ["Denizli", "DNZ"], ["Diyarbakır", "DIY"], ["Düzce", "IST"], ["Edirne", "TEQ"],
+      ["Elazığ", "EZS"], ["Erzincan", "ERC"], ["Erzurum", "ERZ"], ["Eskişehir", "AOE"],
+      ["Gaziantep", "GZT"], ["Giresun", "OGU"], ["Gümüşhane", "TZX"], ["Hakkari", "YKO"],
+      ["Hatay", "HTY"], ["Iğdır", "IGD"], ["Isparta", "ISE"], ["İstanbul (Avrupa - IST)", "IST"],
+      ["İstanbul (Anadolu - SAW)", "SAW"], ["İzmir", "ADB"], ["Kahramanmaraş", "KCM"],
+      ["Karabük", "ONQ"], ["Karaman", "KYA"], ["Kars", "KSY"], ["Kastamonu", "KFS"],
+      ["Kayseri", "ASR"], ["Kırıkkale", "ESB"], ["Kırklareli", "TEQ"], ["Kırşehir", "ASR"],
+      ["Kilis", "GZT"], ["Kocaeli", "SAW"], ["Konya", "KYA"], ["Kütahya", "KZR"],
+      ["Malatya", "MLX"], ["Manisa", "ADB"], ["Mardin", "MQM"], ["Mersin", "COV"],
+      ["Muğla (Dalaman)", "DLM"], ["Muş", "MSR"], ["Nevşehir", "NAV"], ["Niğde", "ASR"],
+      ["Ordu", "OGU"], ["Osmaniye", "ADA"], ["Rize", "RZV"], ["Sakarya", "SAW"],
+      ["Samsun", "SZF"], ["Şanlıurfa", "GNY"], ["Siirt", "SXZ"], ["Sinop", "SIC"],
+      ["Sivas", "VAS"], ["Şırnak", "NKT"], ["Tekirdağ", "TEQ"], ["Tokat", "TJK"],
+      ["Trabzon", "TZX"], ["Tunceli", "EZS"], ["Uşak", "USQ"], ["Van", "VAN"],
+      ["Yalova", "SAW"], ["Yozgat", "ASR"], ["Zonguldak", "ONQ"]
+    ];
 
-    function toBase64Utf8(str) {
-      const bytes = new TextEncoder().encode(str);
-      let bin = "";
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
+    const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
+
+    let currentSha = null;
+    let rawConfig = {};
+    let selectedDates = ["2027-01-12", "2027-01-13", "2027-01-14"];
+    let hour1 = "03:00";
+    let hour2 = "15:00";
+
+    const originSelect = document.getElementById("originSelect");
+    const destSelect = document.getElementById("destSelect");
+    const routeCodePreview = document.getElementById("routeCodePreview");
+    const existingRulesBox = document.getElementById("existingRulesBox");
+    const airlinesBox = document.getElementById("airlinesBox");
+    const datesChips = document.getElementById("datesChips");
+    const datePicker = document.getElementById("datePicker");
+    const statusBox = document.getElementById("statusBox");
+
+    function setStatus(type, msg) {
+      statusBox.className = `status ${type}`;
+      statusBox.textContent = msg;
     }
 
-    function fromBase64Utf8(b64) {
-      const bin = atob(b64.replace(/\n/g, ""));
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new TextDecoder().decode(bytes);
+    function populateCities() {
+      const makeOption = ([city, code]) => `<option value="${code}">${city} (${code})</option>`;
+      originSelect.innerHTML = PROVINCES_81.map(makeOption).join("");
+      destSelect.innerHTML = PROVINCES_81.map(makeOption).join("");
+      originSelect.value = "KSY";
+      destSelect.value = "IST";
+      updateRoutePreview();
+    }
+
+    function updateRoutePreview() {
+      routeCodePreview.textContent = `Kod: ${originSelect.value} → ${destSelect.value}`;
+    }
+
+    function renderExistingRules(rules = []) {
+      if (!rules.length) {
+        existingRulesBox.innerHTML = "";
+        return;
+      }
+      existingRulesBox.innerHTML = "Mevcut kurallar: " + rules
+        .map(r => `<span class="rule-pill">${r.dep}→${r.arr} (${(r.airlines || []).join(", ")})</span>`)
+        .join("");
+    }
+
+    function populateAirlines(selected = ["Turkish Airlines", "Pegasus", "AJet", "SunExpress"]) {
+      const set = new Set(selected);
+      airlinesBox.innerHTML = AIRLINES.map(a => `
+        <label class="check-item">
+          <input type="checkbox" value="${a.value}" ${set.has(a.value) ? "checked" : ""} />
+          <span>${a.label}</span>
+        </label>
+      `).join("");
+    }
+
+    function renderDates() {
+      selectedDates = [...new Set(selectedDates)].filter(Boolean).sort();
+      datesChips.innerHTML = selectedDates.map(d => `
+        <span class="chip">${d}<button type="button" data-d="${d}">×</button></span>
+      `).join("");
+
+      datesChips.querySelectorAll("button[data-d]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedDates = selectedDates.filter(x => x !== btn.dataset.d);
+          renderDates();
+        });
+      });
+    }
+
+    function buildWheel(elId, initialValue, onChange) {
+      const el = document.getElementById(elId);
+      el.innerHTML = HOURS.map(h => `<div class="wheel-item ${h === initialValue ? "active" : ""}" data-h="${h}">${h}</div>`).join("");
+      const items = [...el.querySelectorAll(".wheel-item")];
+
+      const setActive = (val) => {
+        items.forEach(i => i.classList.toggle("active", i.dataset.h === val));
+        onChange(val);
+      };
+
+      items.forEach((item, idx) => {
+        item.addEventListener("click", () => {
+          el.scrollTo({ top: Math.max(0, (idx - 1) * 36), behavior: "smooth" });
+          setActive(item.dataset.h);
+        });
+      });
+
+      const initIdx = Math.max(0, HOURS.indexOf(initialValue));
+      el.scrollTop = Math.max(0, (initIdx - 1) * 36);
+
+      el.addEventListener("scroll", () => {
+        const centerIdx = Math.min(HOURS.length - 1, Math.max(0, Math.round(el.scrollTop / 36) + 1));
+        setActive(HOURS[centerIdx]);
+      }, { passive: true });
     }
 
     async function loadConfig() {
-      const token = tokenEl.value.trim();
-      if (!token) { statusEl.textContent = "Önce GitHub Token gir."; return; }
-      statusEl.textContent = "Mevcut ayarlar yükleniyor...";
       try {
-        const res = await fetch(API_URL, {
-          cache: "no-store",
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
-        });
-        if (res.status === 404) {
-          window._currentSha = null;
-          statusEl.textContent = "config.json henüz yok; Kaydet'e basınca oluşturulacak.";
-          return;
-        }
-        if (!res.ok) {
-          const errText = await res.text();
-          statusEl.textContent = `Okuma hatası (${res.status}): ${errText}`;
-          return;
-        }
+        const res = await fetch(PROXY_URL, { method: "GET" });
         const data = await res.json();
-        const cfg = JSON.parse(fromBase64Utf8(data.content));
-        window._currentSha = data.sha;
-        window._currentCfg = cfg;
-        document.getElementById("dates").value = (cfg.dates || []).join(",");
-        document.getElementById("hours").value = (cfg.notify_hours_tsi || []).join(",");
-        const list = cfg.rules || cfg.routes || [];
-        const istRoute = list.find(r => r.dep === "IST");
-        const adbRoute = list.find(r => r.dep === "ADB");
-        if (istRoute && istRoute.max_price != null) document.getElementById("maxPrice").value = istRoute.max_price;
-        if (adbRoute && adbRoute.drop_percent != null) document.getElementById("dropPct").value = adbRoute.drop_percent;
-        statusEl.textContent = "Ayarlar yüklendi.";
+        if (!res.ok) throw new Error(data.error || "Ayarlar yüklenemedi.");
+
+        currentSha = data.sha;
+        rawConfig = data.config || {};
+
+        if (Array.isArray(rawConfig.dates) && rawConfig.dates.length) {
+          selectedDates = rawConfig.dates;
+        }
+
+        const rules = Array.isArray(rawConfig.rules) ? rawConfig.rules : [];
+        renderExistingRules(rules);
+
+        if (rules[0]) {
+          originSelect.value = rules[0].dep || "KSY";
+          destSelect.value = rules[0].arr || "IST";
+          const allSelected = [...new Set(rules.flatMap(r => r.airlines || []))];
+          if (allSelected.length) populateAirlines(allSelected);
+        }
+
+        const hours = rawConfig.notify_hours_tsi || rawConfig.notification_hours_tsi || ["03:00", "15:00"];
+        hour1 = hours[0] || "03:00";
+        hour2 = hours[1] || "15:00";
+
+        updateRoutePreview();
+        renderDates();
+        buildWheel("wheelHour1", hour1, v => hour1 = v);
+        buildWheel("wheelHour2", hour2, v => hour2 = v);
+        setStatus("ok", "Ayarlar yüklendi.");
       } catch (err) {
-        statusEl.textContent = "Yükleme hatası: " + (err && err.message ? err.message : err);
+        setStatus("err", "Yükleme hatası: " + err.message);
       }
     }
 
-    async function saveConfig() {
-      const token = tokenEl.value.trim();
-      if (!token) { statusEl.textContent = "Token girin."; return; }
-      try { localStorage.setItem("gh_pat", token); } catch (_) {}
+    document.getElementById("addDateBtn").addEventListener("click", () => {
+      if (!datePicker.value) return;
+      selectedDates.push(datePicker.value);
+      renderDates();
+    });
 
-      saveBtn.disabled = true;
-      statusEl.textContent = "Kaydediliyor...";
+    originSelect.addEventListener("change", updateRoutePreview);
+    destSelect.addEventListener("change", updateRoutePreview);
 
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("saveBtn");
+      btn.disabled = true;
       try {
-        if (window._currentSha === undefined) await loadConfig();
+        const airlines = [...airlinesBox.querySelectorAll('input[type="checkbox"]:checked')].map(i => i.value);
+        const hours = [...new Set([hour1, hour2])].sort();
 
-        const dates = document.getElementById("dates").value.split(",").map(s => s.trim()).filter(Boolean);
-        const hours = document.getElementById("hours").value.split(",").map(s => s.trim()).filter(Boolean);
-        const maxPrice = Number(document.getElementById("maxPrice").value) || 2500;
-        const dropPct = Number(document.getElementById("dropPct").value) || 5;
-
-        const cfg = window._currentCfg && typeof window._currentCfg === "object"
-          ? structuredClone(window._currentCfg)
-          : {
-              currency: "TRY",
-              rules: [
-                { dep: "ADB", arr: "KSY", airlines: ["SunExpress"], mode: "drop_percent", drop_percent: dropPct },
-                { dep: "IST", arr: "KSY", airlines: ["Turkish Airlines", "Pegasus", "AJet"], mode: "max_price", max_price: maxPrice },
-                { dep: "SAW", arr: "KSY", airlines: ["Turkish Airlines", "Pegasus", "AJet"], mode: "max_price", max_price: maxPrice }
-              ]
-            };
-
-        cfg.dates = dates;
-        cfg.notify_hours_tsi = hours;
-        const list = cfg.rules || cfg.routes || [];
-        list.forEach(r => {
-          if (r.dep === "ADB") r.drop_percent = dropPct;
-          if (r.dep === "IST" || r.dep === "SAW") r.max_price = maxPrice;
-        });
-
-        const payload = {
-          message: "chore: update flight config from PWA",
-          content: toBase64Utf8(JSON.stringify(cfg, null, 2)),
-          ...(window._currentSha ? { sha: window._currentSha } : {})
+        const existingRules = Array.isArray(rawConfig.rules) ? rawConfig.rules : [];
+        const primaryRule = {
+          dep: originSelect.value,
+          arr: destSelect.value,
+          airlines: airlines.length ? airlines : ["Turkish Airlines", "Pegasus", "AJet"],
+          mode: "drop_percent",
+          drop_percent: 20
         };
 
-        const res = await fetch(API_URL, {
+        // Mevcut diğer kuralları (ör. ADB->KSY, IST->KSY, SAW->KSY) koru; seçili şirketleri güncelle
+        const otherRules = existingRules.filter(
+          r => !(r.dep === primaryRule.dep && r.arr === primaryRule.arr)
+        ).map(r => ({
+          ...r,
+          airlines: airlines.length ? airlines : r.airlines
+        }));
+
+        const updatedConfig = {
+          currency: rawConfig.currency || "TRY",
+          dates: selectedDates,
+          notify_hours_tsi: hours,
+          rules: [primaryRule, ...otherRules]
+        };
+
+        const res = await fetch(PROXY_URL, {
           method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/vnd.github+json",
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(payload)
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            config: updatedConfig,
+            sha: currentSha,
+            message: "Update config.json from PWA v2.0"
+          })
         });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Kaydedilemedi.");
 
-        const bodyText = await res.text();
-        if (!res.ok) {
-          statusEl.textContent = `Kaydetme hatası (${res.status}): ${bodyText}`;
-          return;
-        }
-        const out = JSON.parse(bodyText);
-        window._currentSha = out.content.sha;
-        window._currentCfg = cfg;
-        statusEl.textContent = "Kaydedildi! Sonraki taramada geçerli olacak.";
+        currentSha = data.sha || currentSha;
+        rawConfig = updatedConfig;
+        renderExistingRules(updatedConfig.rules);
+        setStatus("ok", `Kaydedildi! Mesajlar şu TSİ saatlerinde güncellenecek: ${hours.join(", ")}.`);
       } catch (err) {
-        statusEl.textContent = "Kaydetme hatası: " + (err && err.message ? err.message : err);
+        setStatus("err", "Hata: " + err.message);
       } finally {
-        saveBtn.disabled = false;
+        btn.disabled = false;
       }
-    }
+    });
 
-    tokenEl.addEventListener("change", loadConfig);
-    if (tokenEl.value) loadConfig();
+    populateCities();
+    populateAirlines();
+    buildWheel("wheelHour1", hour1, v => hour1 = v);
+    buildWheel("wheelHour2", hour2, v => hour2 = v);
+    renderDates();
+    loadConfig();
   </script>
 </body>
 </html>
